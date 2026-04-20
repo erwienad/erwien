@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>DJBC - Aplikasi Penegakan Hukum</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --djbc-red: #CC0000;
+    --djbc-red-dark: #990000;
+    --djbc-gold: #C8A84B;
+    --djbc-gold-light: #E6C86E;
+    --djbc-navy: #0A1628;
+    --djbc-navy-mid: #162040;
+    --djbc-navy-light: #1E2E50;
+    --surface: #F5F5F0;
+    --surface-card: #FFFFFF;
+    --text-primary: #1A1A1A;
+    --text-secondary: #555555;
+    --text-muted: #888888;
+    --border: #DDDDD8;
+    --success: #1A7A3C;
+    --danger: #CC0000;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.10);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Noto Sans', sans-serif;
+    background: var(--surface);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .phone-frame {
+    width: 100%;
+    max-width: 420px;
+    min-height: 100vh;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── SCREEN SYSTEM ── */
+  .screen { display: none; flex-direction: column; flex: 1; min-height: 100vh; }
+  .screen.active { display: flex; }
+
+  /* ── HEADER ── */
+  .djbc-header {
+    background: linear-gradient(135deg, var(--djbc-navy) 0%, var(--djbc-navy-mid) 60%, var(--djbc-red-dark) 100%);
+    padding: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .djbc-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23C8A84B' fill-opacity='0.06'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    opacity: 1;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 20px 14px;
+    position: relative;
+  }
+  .djbc-logo {
+    width: 48px;
+    height: 48px;
+    background: var(--djbc-gold);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    color: var(--djbc-navy);
+    font-size: 13px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(200,168,75,0.4);
+    border: 2px solid rgba(200,168,75,0.5);
+  }
+  .header-text { flex: 1; }
+  .header-text h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--djbc-gold);
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+  }
+  .header-text p {
+    font-size: 11px;
+    color: rgba(255,255,255,0.65);
+    margin-top: 2px;
+    letter-spacing: 0.3px;
+  }
+  .header-badge {
+    background: var(--djbc-red);
+    border: 1px solid var(--djbc-gold);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    color: var(--djbc-gold);
+    letter-spacing: 1px;
+    text-align: center;
+  }
+  .header-divider {
+    height: 3px;
+    background: linear-gradient(90deg, var(--djbc-gold) 0%, var(--djbc-gold-light) 50%, var(--djbc-gold) 100%);
+    opacity: 0.8;
+  }
+
+  /* ── PROGRESS BAR ── */
+  .progress-bar {
+    background: var(--djbc-navy-light);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .progress-step {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.2);
+    flex: 1;
+    transition: background 0.3s;
+  }
+  .progress-step.done { background: var(--djbc-gold); }
+  .progress-step.active { background: var(--djbc-red); }
+  .progress-label {
+    font-size: 10px;
+    color: rgba(255,255,255,0.55);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    margin-left: 4px;
+  }
+
+  /* ── CONTENT AREA ── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .content::-webkit-scrollbar { width: 0; }
+
+  /* ── SCREEN: LOGIN ── */
+  .login-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 20px 20px;
+    background: linear-gradient(180deg, var(--djbc-navy-mid) 0%, var(--djbc-navy-light) 100%);
+  }
+  .login-emblem {
+    width: 90px;
+    height: 90px;
+    background: radial-gradient(circle, var(--djbc-gold-light), var(--djbc-gold));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    box-shadow: 0 0 0 8px rgba(200,168,75,0.15), 0 0 0 16px rgba(200,168,75,0.08);
+  }
+  .login-emblem svg { width: 52px; height: 52px; }
+  .login-hero h2 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #FFFFFF;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+  .login-hero p {
+    font-size: 12px;
+    color: rgba(255,255,255,0.55);
+    text-align: center;
+    margin-top: 4px;
+    letter-spacing: 0.5px;
+  }
+  .login-form {
+    background: var(--surface-card);
+    flex: 1;
+    padding: 28px 20px 20px;
+  }
+
+  /* ── FORM ELEMENTS ── */
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    font-family: 'Rajdhani', sans-serif;
+  }
+  .form-label .required { color: var(--djbc-red); margin-left: 2px; }
+  .form-input {
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: 'Noto Sans', sans-serif;
+    color: var(--text-primary);
+    background: #FAFAFA;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+  .form-input:focus {
+    border-color: var(--djbc-navy);
+    box-shadow: 0 0 0 3px rgba(10,22,40,0.08);
+    background: #FFFFFF;
+  }
+  select.form-input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+  textarea.form-input { resize: none; min-height: 80px; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .section-title-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .section-title-text {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--djbc-navy);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .section-icon {
+    width: 28px;
+    height: 28px;
+    background: var(--djbc-navy);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface-card);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── MAP ── */
+  #map-container {
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+    position: relative;
+  }
+  #map { height: 200px; width: 100%; }
+  .map-overlay-btn {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    z-index: 999;
+    background: var(--djbc-navy);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: var(--shadow);
+  }
+  .location-coords {
+    background: #F0F4F8;
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-family: 'Rajdhani', sans-serif;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+  }
+  .coords-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    flex-shrink: 0;
+    box-shadow: 0 0 0 3px rgba(26,122,60,0.2);
+  }
+
+  /* ── PHOTO CAPTURE ── */
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .photo-slot {
+    aspect-ratio: 1;
+    border: 2px dashed var(--border);
+    border-radius: var(--radius-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    background: #FAFAFA;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .photo-slot:hover, .photo-slot:active { border-color: var(--djbc-red); background: #FFF5F5; }
+  .photo-slot.filled { border-style: solid; border-color: var(--djbc-navy); }
+  .photo-slot img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+  .photo-slot-label { font-size: 9px; color: var(--text-muted); font-family: 'Rajdhani', sans-serif; letter-spacing: 0.5px; font-weight: 600; text-transform: uppercase; text-align: center; line-height: 1.3; }
+  .photo-slot .checkmark {
+    position: absolute;
+    top: 4px; right: 4px;
+    width: 18px; height: 18px;
+    background: var(--success);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: white;
+    font-size: 10px;
+    z-index: 2;
+  }
+
+  /* ── VIOLATION TAGS ── */
+  .violation-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .vtag {
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: all 0.15s;
+    font-family: 'Noto Sans', sans-serif;
+    background: #FAFAFA;
+  }
+  .vtag.selected {
+    border-color: var(--djbc-red);
+    background: #FFF0F0;
+    color: var(--djbc-red);
+    font-weight: 600;
+  }
+
+  /* ── BUTTONS ── */
+  .btn-primary {
+    background: linear-gradient(135deg, var(--djbc-red-dark), var(--djbc-red));
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 15px;
+    font-size: 14px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    width: 100%;
+    box-shadow: 0 4px 12px rgba(204,0,0,0.3);
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(204,0,0,0.4); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--djbc-navy);
+    border: 1.5px solid var(--djbc-navy);
+    border-radius: var(--radius-sm);
+    padding: 13px;
+    font-size: 13px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+  }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row .btn-secondary { flex: 1; }
+  .btn-row .btn-primary { flex: 2; }
+
+  /* ── BOTTOM FIXED ── */
+  .bottom-actions {
+    padding: 16px 20px;
+    background: white;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ── SUCCESS SCREEN ── */
+  .success-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 30px;
+    text-align: center;
+  }
+  .success-icon {
+    width: 100px;
+    height: 100px;
+    background: radial-gradient(circle, #E8F5ED, #C8EFD4);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+    box-shadow: 0 0 0 12px rgba(26,122,60,0.08);
+  }
+  .success-icon svg { width: 52px; height: 52px; }
+  .success-ref {
+    background: var(--djbc-navy);
+    color: var(--djbc-gold);
+    padding: 12px 24px;
+    border-radius: var(--radius-sm);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin: 16px 0;
+  }
+  .success-detail {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-top: 8px;
+  }
+
+  /* ── ALERT INFO ── */
+  .info-banner {
+    background: linear-gradient(135deg, #EBF3FF, #DCEEFF);
+    border: 1px solid #B0CEFF;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #1A3A6E;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  /* ── DIVIDER ── */
+  .divider-or {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    margin: 4px 0;
+  }
+  .divider-or::before, .divider-or::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .screen.active { animation: fadeSlideIn 0.3s ease; }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  .success-icon { animation: pulse 2s infinite; }
+
+  /* ── STEP INDICATOR ── */
+  .step-chips {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 12px 20px;
+    background: var(--djbc-navy-light);
+    overflow-x: auto;
+  }
+  .step-chips::-webkit-scrollbar { display: none; }
+  .step-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    color: rgba(255,255,255,0.4);
+    transition: all 0.3s;
+  }
+  .step-chip.done { color: var(--djbc-gold); }
+  .step-chip.active { background: var(--djbc-red); color: white; }
+  .step-num {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+  }
+  .step-chip.done .step-num { background: var(--djbc-gold); color: var(--djbc-navy); }
+  .step-chip.active .step-num { background: rgba(255,255,255,0.3); color: white; }
+  .step-arrow { color: rgba(255,255,255,0.2); font-size: 10px; }
+</style>
+</head>
+<body>
+<div class="phone-frame">
+
+<!-- ════════════════════════════════════
+     SCREEN 1: LOGIN
+════════════════════════════════════ -->
+<div class="screen active" id="screen-login">
+  <div class="login-hero">
+    <div class="login-emblem">
+      <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Shield / Garuda stylized -->
+        <path d="M26 4L8 12V28C8 38 16 46 26 50C36 46 44 38 44 28V12L26 4Z" fill="#0A1628" stroke="#0A1628" stroke-width="1"/>
+        <path d="M26 8L12 15V28C12 36.5 18 43 26 46.5C34 43 40 36.5 40 28V15L26 8Z" fill="none" stroke="#C8A84B" stroke-width="1.5"/>
+        <text x="26" y="32" text-anchor="middle" font-family="Rajdhani, sans-serif" font-size="13" font-weight="700" fill="#C8A84B">BC</text>
+        <path d="M20 22 L26 16 L32 22" stroke="#C8A84B" stroke-width="1.5" fill="none"/>
+      </svg>
+    </div>
+    <h2>DIREKTORAT JENDERAL<br>BEA DAN CUKAI</h2>
+    <p>SISTEM PENEGAKAN HUKUM DIGITAL</p>
+  </div>
+  <div class="header-divider"></div>
+
+  <div class="login-form">
+    <div style="margin-bottom:24px;">
+      <div class="section-title">
+        <div class="section-title-line"></div>
+        <span class="section-title-text">Masuk Akun Petugas</span>
+        <div class="section-title-line"></div>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px;">Gunakan kredensial resmi DJBC Anda</p>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label class="form-label">NIP Petugas <span class="required">*</span></label>
+        <input type="text" class="form-input" placeholder="Contoh: 19850101 200501 1 001" id="nip-input">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kata Sandi <span class="required">*</span></label>
+        <input type="password" class="form-input" placeholder="••••••••" id="pwd-input">
+      </div>
+
+      <div class="info-banner" style="margin-top:4px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A3A6E" stroke-width="2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span>Akses sistem ini hanya untuk petugas Bea & Cukai yang berwenang. Setiap aktivitas tercatat dan diaudit.</span>
+      </div>
+
+      <button class="btn-primary" onclick="goTo('screen-data-toko')" style="margin-top:8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+        MASUK
+      </button>
+    </div>
+
+    <div style="text-align:center;margin-top:20px;">
+      <p style="font-size:11px;color:var(--text-muted);">Lupa kata sandi? Hubungi <strong style="color:var(--djbc-navy)">Helpdesk IT DJBC</strong></p>
+      <p style="font-size:10px;color:var(--text-muted);margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">v2.4.1 · © 2025 Direktorat Jenderal Bea dan Cukai<br>Kementerian Keuangan Republik Indonesia</p>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     SCREEN 2: DATA TOKO
+════════════════════════════════════ -->
+<div class="screen" id="screen-data-toko">
+  <div class="djbc-header">
+    <div class="header-top">
+      <div class="djbc-logo">BC</div>
+      <div class="header-text">
+        <h1>DIREKTORAT JENDERAL BEA DAN CUKAI</h1>
+        <p>Sistem Penegakan Hukum Digital</p>
+      </div>
+      <div class="header-badge">RESMI</div>
+    </div>
+    <div class="header-divider"></div>
+    <div class="step-chips">
+      <div class="step-chip done"><div class="step-num">✓</div> Login</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip active"><div class="step-num">2</div> Data Toko</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip"><div class="step-num">3</div> Temuan</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip"><div class="step-num">4</div> Submit</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- DATA TOKO -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <span class="section-title-text">Identitas Toko</span>
+        <div class="section-title-line"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama Toko <span class="required">*</span></label>
+        <input type="text" class="form-input" placeholder="Nama toko/usaha/outlet">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Jenis Usaha <span class="required">*</span></label>
+        <select class="form-input">
+          <option value="">-- Pilih Jenis Usaha --</option>
+          <option>Toko Eceran</option>
+          <option>Toko Grosir</option>
+          <option>Minimarket</option>
+          <option>Supermarket</option>
+          <option>Warung / Kios</option>
+          <option>Importir</option>
+          <option>Distributor</option>
+          <option>Lainnya</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">NPWP / NIB (jika ada)</label>
+        <input type="text" class="form-input" placeholder="Nomor NPWP atau NIB">
+      </div>
+    </div>
+
+    <!-- DATA PEMILIK -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <span class="section-title-text">Data Pemilik / Penanggung Jawab</span>
+        <div class="section-title-line"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama Lengkap <span class="required">*</span></label>
+        <input type="text" class="form-input" placeholder="Sesuai KTP">
+      </div>
+      <div class="form-group">
+        <label class="form-label">NIK KTP <span class="required">*</span></label>
+        <input type="text" class="form-input" placeholder="16 digit NIK" maxlength="16" pattern="[0-9]*" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nomor Telepon <span class="required">*</span></label>
+        <input type="tel" class="form-input" placeholder="+62 xxx xxxx xxxx">
+      </div>
+    </div>
+
+    <!-- ALAMAT -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <span class="section-title-text">Alamat Lokasi</span>
+        <div class="section-title-line"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alamat Lengkap <span class="required">*</span></label>
+        <textarea class="form-input" placeholder="Jalan, nomor, RT/RW, kelurahan, kecamatan"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group">
+          <label class="form-label">Kota / Kab. <span class="required">*</span></label>
+          <input type="text" class="form-input" placeholder="Kota/Kabupaten">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kode Pos</label>
+          <input type="text" class="form-input" placeholder="12345" inputmode="numeric" maxlength="5">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Provinsi <span class="required">*</span></label>
+        <select class="form-input" id="prov-select">
+          <option value="">-- Pilih Provinsi --</option>
+          <option>Aceh</option><option>Sumatera Utara</option><option>Sumatera Barat</option>
+          <option>Riau</option><option>Kepulauan Riau</option><option>Jambi</option>
+          <option>Bengkulu</option><option>Sumatera Selatan</option><option>Bangka Belitung</option>
+          <option>Lampung</option><option>Banten</option><option>DKI Jakarta</option>
+          <option>Jawa Barat</option><option>Jawa Tengah</option><option>DI Yogyakarta</option>
+          <option>Jawa Timur</option><option>Bali</option><option>Nusa Tenggara Barat</option>
+          <option>Nusa Tenggara Timur</option><option>Kalimantan Barat</option>
+          <option>Kalimantan Tengah</option><option>Kalimantan Selatan</option>
+          <option>Kalimantan Timur</option><option>Kalimantan Utara</option>
+          <option>Sulawesi Utara</option><option>Gorontalo</option><option>Sulawesi Tengah</option>
+          <option>Sulawesi Barat</option><option>Sulawesi Selatan</option>
+          <option>Sulawesi Tenggara</option><option>Maluku</option><option>Maluku Utara</option>
+          <option>Papua Barat</option><option>Papua</option><option>Papua Tengah</option>
+          <option>Papua Pegunungan</option><option>Papua Selatan</option>
+        </select>
+      </div>
+
+      <!-- MAP -->
+      <div class="form-group">
+        <label class="form-label">Tap Lokasi di Peta <span class="required">*</span></label>
+        <div id="map-container">
+          <div id="map"></div>
+          <button class="map-overlay-btn" onclick="locateMe()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+            Lokasi Saya
+          </button>
+        </div>
+        <div class="location-coords" id="coords-display">
+          <div class="coords-dot" style="background:#CCC;box-shadow:none;"></div>
+          <span id="coords-text">Tap peta atau klik "Lokasi Saya" untuk menentukan koordinat</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-actions">
+    <button class="btn-primary" onclick="goTo('screen-temuan')">
+      Lanjut: Data Temuan
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     SCREEN 3: TEMUAN
+════════════════════════════════════ -->
+<div class="screen" id="screen-temuan">
+  <div class="djbc-header">
+    <div class="header-top">
+      <div class="djbc-logo">BC</div>
+      <div class="header-text">
+        <h1>DIREKTORAT JENDERAL BEA DAN CUKAI</h1>
+        <p>Sistem Penegakan Hukum Digital</p>
+      </div>
+      <div class="header-badge">RESMI</div>
+    </div>
+    <div class="header-divider"></div>
+    <div class="step-chips">
+      <div class="step-chip done"><div class="step-num">✓</div> Login</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip done"><div class="step-num">✓</div> Data Toko</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip active"><div class="step-num">3</div> Temuan</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip"><div class="step-num">4</div> Submit</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- FOTO BUKTI -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </div>
+        <span class="section-title-text">Foto Bukti Pelanggaran</span>
+        <div class="section-title-line"></div>
+      </div>
+
+      <div class="info-banner">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1A3A6E" stroke-width="2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span>Ambil minimal 1 foto. Pastikan gambar jelas, tidak blur, dan menampilkan barang bukti secara lengkap.</span>
+      </div>
+
+      <div class="photo-grid">
+        <div class="photo-slot" id="slot-0" onclick="triggerPhoto(0)">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-red)" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span class="photo-slot-label">Foto<br>Utama</span>
+        </div>
+        <div class="photo-slot" id="slot-1" onclick="triggerPhoto(1)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CCC" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span class="photo-slot-label">Foto 2</span>
+        </div>
+        <div class="photo-slot" id="slot-2" onclick="triggerPhoto(2)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CCC" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span class="photo-slot-label">Foto 3</span>
+        </div>
+        <div class="photo-slot" id="slot-3" onclick="triggerPhoto(3)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CCC" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span class="photo-slot-label">Label/<br>Kemasan</span>
+        </div>
+        <div class="photo-slot" id="slot-4" onclick="triggerPhoto(4)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CCC" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span class="photo-slot-label">Struk/<br>Dokumen</span>
+        </div>
+        <div class="photo-slot" id="slot-5" onclick="triggerPhoto(5)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CCC" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="photo-slot-label">Tambah<br>Foto</span>
+        </div>
+      </div>
+      <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto(event)">
+    </div>
+
+    <!-- DETAIL PELANGGARAN -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <span class="section-title-text">Jenis Pelanggaran</span>
+        <div class="section-title-line"></div>
+      </div>
+
+      <div class="violation-tags" id="vtags">
+        <div class="vtag" onclick="toggleVtag(this)">Rokok Ilegal</div>
+        <div class="vtag" onclick="toggleVtag(this)">Tanpa Pita Cukai</div>
+        <div class="vtag" onclick="toggleVtag(this)">Pita Cukai Palsu</div>
+        <div class="vtag" onclick="toggleVtag(this)">Minuman Keras</div>
+        <div class="vtag" onclick="toggleVtag(this)">Barang Impor Ilegal</div>
+        <div class="vtag" onclick="toggleVtag(this)">Pelanggaran Label</div>
+        <div class="vtag" onclick="toggleVtag(this)">Barang Selundupan</div>
+        <div class="vtag" onclick="toggleVtag(this)">Lainnya</div>
+      </div>
+    </div>
+
+    <!-- DETAIL BARANG -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        </div>
+        <span class="section-title-text">Detail Barang Temuan</span>
+        <div class="section-title-line"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama / Merek Barang <span class="required">*</span></label>
+        <input type="text" class="form-input" placeholder="Nama produk atau merek">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group">
+          <label class="form-label">Jumlah <span class="required">*</span></label>
+          <input type="number" class="form-input" placeholder="0" inputmode="numeric" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Satuan</label>
+          <select class="form-input">
+            <option>Bungkus</option>
+            <option>Karton</option>
+            <option>Botol</option>
+            <option>Unit</option>
+            <option>Kg</option>
+            <option>Liter</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Estimasi Nilai (Rp)</label>
+        <input type="text" class="form-input" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Uraian Temuan <span class="required">*</span></label>
+        <textarea class="form-input" rows="3" placeholder="Deskripsikan detail temuan, kondisi barang, dan informasi relevan lainnya..."></textarea>
+      </div>
+    </div>
+
+    <!-- PETUGAS SAKSI -->
+    <div class="card">
+      <div class="section-title">
+        <div class="section-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--djbc-gold)" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <span class="section-title-text">Petugas & Saksi</span>
+        <div class="section-title-line"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">NIP Petugas Pendamping</label>
+        <input type="text" class="form-input" placeholder="NIP petugas pendamping (jika ada)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama Saksi</label>
+        <input type="text" class="form-input" placeholder="Nama saksi (opsional)">
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-actions">
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="goTo('screen-data-toko')">← Kembali</button>
+      <button class="btn-primary" onclick="goTo('screen-review')" style="flex:2">
+        Tinjau & Kirim
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     SCREEN 4: REVIEW & SUBMIT
+════════════════════════════════════ -->
+<div class="screen" id="screen-review">
+  <div class="djbc-header">
+    <div class="header-top">
+      <div class="djbc-logo">BC</div>
+      <div class="header-text">
+        <h1>DIREKTORAT JENDERAL BEA DAN CUKAI</h1>
+        <p>Sistem Penegakan Hukum Digital</p>
+      </div>
+      <div class="header-badge">RESMI</div>
+    </div>
+    <div class="header-divider"></div>
+    <div class="step-chips">
+      <div class="step-chip done"><div class="step-num">✓</div> Login</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip done"><div class="step-num">✓</div> Data Toko</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip done"><div class="step-num">✓</div> Temuan</div>
+      <span class="step-arrow">›</span>
+      <div class="step-chip active"><div class="step-num">4</div> Submit</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="info-banner" style="background:linear-gradient(135deg,#FFF5E6,#FFE8CC);border-color:#F5C07A;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B4513" stroke-width="2" style="flex-shrink:0;margin-top:1px"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span style="color:#6B3410;">Periksa kembali seluruh data sebelum mengirimkan laporan. Data yang sudah terkirim tidak dapat diubah.</span>
+    </div>
+
+    <!-- SUMMARY CARD -->
+    <div class="card">
+      <div class="section-title">
+        <span class="section-title-text">Ringkasan Laporan</span>
+        <div class="section-title-line"></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">PETUGAS</span>
+          <span style="font-size:13px;font-weight:600;">Agus Santoso · NIP 19851001...</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">TOKO</span>
+          <span style="font-size:13px;font-weight:600;">Toko Jaya Makmur</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">NIK PEMILIK</span>
+          <span style="font-size:13px;font-weight:600;">3171XXXXXXXXXX01</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">LOKASI</span>
+          <span style="font-size:13px;font-weight:600;text-align:right;">Jl. Contoh No.12, Jakarta</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">PELANGGARAN</span>
+          <span style="font-size:13px;font-weight:600;color:var(--djbc-red);">Rokok Ilegal, Tanpa Pita Cukai</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">BARANG</span>
+          <span style="font-size:13px;font-weight:600;">Merek X · 200 Bungkus</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:0.5px;">FOTO BUKTI</span>
+          <span style="font-size:13px;font-weight:600;color:var(--success);">✓ 1 foto terlampir</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- WAKTU -->
+    <div class="card" style="background:var(--djbc-navy);border-color:var(--djbc-navy);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:10px;color:var(--djbc-gold);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;">Waktu Pelaporan</div>
+          <div style="font-size:18px;font-family:'Rajdhani',sans-serif;font-weight:700;color:#FFFFFF;margin-top:4px;" id="timestamp-display">--:-- WIB</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:2px;" id="date-display">--</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:10px;color:var(--djbc-gold);font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:1px;">NO. LAPORAN</div>
+          <div style="font-size:13px;font-family:'Rajdhani',sans-serif;font-weight:700;color:#FFFFFF;margin-top:4px;" id="laporan-num">BC-2025-XXXX</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PERNYATAAN -->
+    <div class="card" style="border:1.5px solid var(--djbc-red);background:#FFFAFA;">
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <input type="checkbox" id="pernyataan" style="width:18px;height:18px;margin-top:2px;accent-color:var(--djbc-red);flex-shrink:0;">
+        <label for="pernyataan" style="font-size:12px;color:var(--text-secondary);line-height:1.6;cursor:pointer;">
+          Saya menyatakan bahwa seluruh data dan bukti dalam laporan ini adalah <strong>benar dan dapat dipertanggungjawabkan</strong> secara hukum sesuai ketentuan Undang-Undang Kepabeanan dan Cukai yang berlaku.
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-actions">
+    <button class="btn-primary" onclick="submitLaporan()" style="background:linear-gradient(135deg,#1A7A3C,#22A64A);box-shadow:0 4px 12px rgba(26,122,60,0.3);">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      KIRIM LAPORAN RESMI
+    </button>
+    <button class="btn-secondary" onclick="goTo('screen-temuan')">← Kembali Edit</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     SCREEN 5: SUCCESS
+════════════════════════════════════ -->
+<div class="screen" id="screen-success">
+  <div class="djbc-header">
+    <div class="header-top">
+      <div class="djbc-logo">BC</div>
+      <div class="header-text">
+        <h1>DIREKTORAT JENDERAL BEA DAN CUKAI</h1>
+        <p>Sistem Penegakan Hukum Digital</p>
+      </div>
+    </div>
+    <div class="header-divider"></div>
+  </div>
+
+  <div class="success-container">
+    <div class="success-icon">
+      <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="26" cy="26" r="24" fill="#C8EFD4" stroke="#1A7A3C" stroke-width="2"/>
+        <path d="M14 26l8 8 16-16" stroke="#1A7A3C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <h2 style="font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--djbc-navy);letter-spacing:0.5px;">Laporan Berhasil Dikirim</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-top:6px;">Laporan Anda telah diterima sistem DJBC</p>
+
+    <div class="success-ref" id="final-ref">BC-2025-XXXX</div>
+
+    <p class="success-detail">
+      Laporan telah terkirim ke <strong>Kantor Bea dan Cukai</strong> terkait.<br>
+      Tim pengawasan akan menindaklanjuti dalam <strong>1×24 jam</strong>.<br>
+      Simpan nomor laporan sebagai referensi Anda.
+    </p>
+
+    <div style="width:100%;margin-top:28px;display:flex;flex-direction:column;gap:10px;">
+      <button class="btn-primary" onclick="goTo('screen-data-toko')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Buat Laporan Baru
+      </button>
+      <button class="btn-secondary" onclick="goTo('screen-login')">Kembali ke Beranda</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /phone-frame -->
+
+<script>
+// ── NAVIGATION ──
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  window.scrollTo(0, 0);
+  if (screenId === 'screen-review') updateTimestamp();
+}
+
+// ── MAP ──
+let map, marker;
+function initMap() {
+  map = L.map('map', { zoomControl: true }).setView([-6.2088, 106.8456], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap',
+    maxZoom: 19
+  }).addTo(map);
+
+  var redIcon = L.divIcon({
+    html: `<div style="background:var(--djbc-red,#CC0000);width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>`,
+    iconSize: [16,16], iconAnchor: [8,8], className: ''
+  });
+
+  map.on('click', function(e) {
+    if (marker) map.removeLayer(marker);
+    marker = L.marker(e.latlng, { icon: redIcon }).addTo(map);
+    setCoords(e.latlng.lat, e.latlng.lng);
+  });
+}
+
+function setCoords(lat, lng) {
+  var dot = document.querySelector('.coords-dot');
+  if (dot) { dot.style.background = '#1A7A3C'; dot.style.boxShadow = '0 0 0 3px rgba(26,122,60,0.2)'; }
+  document.getElementById('coords-text').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+}
+
+function locateMe() {
+  if (!navigator.geolocation) { alert('Geolokasi tidak didukung di perangkat ini.'); return; }
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    var latlng = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    map.setView([latlng.lat, latlng.lng], 16);
+    var redIcon = L.divIcon({
+      html: `<div style="background:#CC0000;width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></div>`,
+      iconSize: [16,16], iconAnchor: [8,8], className: ''
+    });
+    if (marker) map.removeLayer(marker);
+    marker = L.marker([latlng.lat, latlng.lng], { icon: redIcon }).addTo(map);
+    setCoords(latlng.lat, latlng.lng);
+  }, function() { alert('Gagal mendapatkan lokasi. Izinkan akses lokasi di browser Anda.'); });
+}
+
+// ── PHOTO ──
+var currentSlot = 0;
+function triggerPhoto(slot) {
+  currentSlot = slot;
+  document.getElementById('photo-input').click();
+}
+function handlePhoto(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var slot = document.getElementById('slot-' + currentSlot);
+    slot.classList.add('filled');
+    slot.innerHTML = `<img src="${e.target.result}" alt="foto"><div class="checkmark">✓</div>`;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+// ── VIOLATION TAGS ──
+function toggleVtag(el) { el.classList.toggle('selected'); }
+
+// ── TIMESTAMP ──
+function updateTimestamp() {
+  var now = new Date();
+  var wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  var hh = String(wib.getUTCHours()).padStart(2,'0');
+  var mm = String(wib.getUTCMinutes()).padStart(2,'0');
+  document.getElementById('timestamp-display').textContent = hh + ':' + mm + ' WIB';
+  var days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  var months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  document.getElementById('date-display').textContent = days[wib.getUTCDay()] + ', ' + wib.getUTCDate() + ' ' + months[wib.getUTCMonth()] + ' ' + wib.getUTCFullYear();
+  var ref = 'BC-' + wib.getUTCFullYear() + '-' + Math.floor(Math.random()*9000+1000);
+  document.getElementById('laporan-num').textContent = ref;
+  document.getElementById('final-ref').textContent = ref;
+}
+
+// ── SUBMIT ──
+function submitLaporan() {
+  var cb = document.getElementById('pernyataan');
+  if (!cb.checked) { alert('Harap centang pernyataan kesediaan sebelum mengirim laporan.'); return; }
+  goTo('screen-success');
+}
+
+// ── INIT ──
+window.addEventListener('load', function() {
+  setTimeout(initMap, 300);
+  setTimeout(function() {
+    if (map) { map.invalidateSize(); }
+  }, 600);
+});
+
+// Fix map when screen becomes visible
+var observer = new MutationObserver(function(mutations) {
+  mutations.forEach(function(m) {
+    if (m.target.id === 'screen-data-toko' && m.target.classList.contains('active') && map) {
+      setTimeout(function() { map.invalidateSize(); }, 200);
+    }
+  });
+});
+observer.observe(document.getElementById('screen-data-toko'), { attributes: true, attributeFilter: ['class'] });
+</script>
+</body>
+</html>
